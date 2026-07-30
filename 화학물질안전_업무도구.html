@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>화학물질안전 업무 자동화 도구</title>
+<style>
+  :root{
+    --brand:#0d5c63; --brand-2:#14919b; --accent:#ff8811;
+    --bg:#f4f7f7; --card:#ffffff; --ink:#1f2d2e; --muted:#607173;
+    --line:#dbe5e5; --ok:#1a7f4b; --bad:#c0392b; --warn:#b7791f;
+    --shadow:0 2px 10px rgba(13,92,99,.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.55;
+  }
+  header{
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    color:#fff; padding:22px 20px 18px;
+  }
+  header h1{margin:0; font-size:22px; letter-spacing:-.3px}
+  header p{margin:4px 0 0; opacity:.9; font-size:13px}
+  .wrap{max-width:960px; margin:0 auto; padding:0 16px}
+  nav{
+    display:flex; gap:6px; flex-wrap:wrap; background:var(--card);
+    padding:10px 16px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:20; box-shadow:var(--shadow);
+  }
+  nav button{
+    border:1px solid var(--line); background:#fff; color:var(--muted);
+    padding:9px 14px; border-radius:10px; cursor:pointer; font-size:14px;
+    font-weight:600; transition:.15s;
+  }
+  nav button:hover{border-color:var(--brand-2); color:var(--brand)}
+  nav button.active{background:var(--brand); color:#fff; border-color:var(--brand)}
+  main{padding:22px 16px 60px}
+  .panel{display:none; animation:fade .25s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:20px; box-shadow:var(--shadow); margin-bottom:18px;
+  }
+  h2{font-size:18px; margin:0 0 4px}
+  .hint{font-size:13px; color:var(--muted); margin:0 0 16px}
+  label{display:block; font-size:13px; font-weight:600; margin:12px 0 5px; color:var(--muted)}
+  input,select,textarea{
+    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:9px;
+    font-size:14px; font-family:inherit; background:#fff;
+  }
+  input:focus,select:focus,textarea:focus{outline:none; border-color:var(--brand-2); box-shadow:0 0 0 3px rgba(20,145,155,.12)}
+  textarea{resize:vertical; min-height:90px}
+  .row{display:flex; gap:12px; flex-wrap:wrap}
+  .row>div{flex:1; min-width:150px}
+  .btn{
+    background:var(--brand); color:#fff; border:none; padding:11px 18px;
+    border-radius:9px; font-size:14px; font-weight:700; cursor:pointer; transition:.15s;
+  }
+  .btn:hover{background:var(--brand-2)}
+  .btn.alt{background:#fff; color:var(--brand); border:1px solid var(--brand)}
+  .btn.alt:hover{background:#eef6f6}
+  .btn.mini{padding:6px 10px; font-size:12px}
+  .btn.danger{background:#fff;color:var(--bad);border:1px solid #e6b7b0}
+  .btn.danger:hover{background:#fdeeec}
+  .btnbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:16px}
+  table{width:100%; border-collapse:collapse; font-size:13px; margin-top:14px}
+  th,td{padding:9px 8px; border-bottom:1px solid var(--line); text-align:left}
+  th{background:#eef4f4; color:var(--brand); font-weight:700; position:sticky}
+  tr:hover td{background:#fafcfc}
+  .tablewrap{overflow-x:auto; border:1px solid var(--line); border-radius:10px}
+  .pill{display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:700}
+  .pill.g{background:#e6f4ec;color:var(--ok)}
+  .pill.r{background:#fbeae7;color:var(--bad)}
+  .pill.y{background:#fcf3e2;color:var(--warn)}
+  .result{
+    margin-top:16px; padding:16px; border-radius:11px; font-size:15px;
+    border:1px solid var(--line); background:#f8fbfb;
+  }
+  .result.ok{border-color:#bfe6cf; background:#eefaf2}
+  .result.bad{border-color:#f0c4bd; background:#fdefec}
+  .big{font-size:24px; font-weight:800; color:var(--brand)}
+  .stat{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px}
+  .stat .box{flex:1; min-width:120px; background:#eef4f4; border-radius:11px; padding:14px; text-align:center}
+  .stat .box b{display:block; font-size:26px; color:var(--brand)}
+  .stat .box span{font-size:12px; color:var(--muted)}
+  .check{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; margin-bottom:8px; background:#fff}
+  .check input{width:auto}
+  .check.done{opacity:.55}
+  .check.done span{text-decoration:line-through}
+  .check span{flex:1; font-size:14px}
+  .empty{text-align:center; color:var(--muted); padding:24px; font-size:14px}
+  .tag{font-size:11px;color:var(--muted);background:#eef4f4;padding:2px 7px;border-radius:6px;margin-left:6px}
+  code{background:#eef4f4;padding:1px 6px;border-radius:5px;font-size:12px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:#fff; padding:12px 22px; border-radius:30px;
+    font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.25); opacity:0; pointer-events:none;
+    transition:.3s; z-index:100;
+  }
+  .toast.show{opacity:1; bottom:34px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🧪 화학물질안전 업무 자동화 도구</h1>
+    <p>인터넷 연결 없이 브라우저에서 바로 사용 · 입력한 내용은 이 컴퓨터에 자동 저장됩니다</p>
+  </div>
+</header>
+
+<nav class="wrap">
+  <button class="active" data-tab="inv">📋 화학물질 대장</button>
+  <button data-tab="cas">🔎 CAS 번호 검증</button>
+  <button data-tab="calc">🧮 농도·희석 계산</button>
+  <button data-tab="doc">📝 보고서 작성</button>
+  <button data-tab="todo">✅ 업무 체크리스트</button>
+</nav>
+
+<main class="wrap">
+
+  <!-- 1. 화학물질 대장 -->
+  <section id="inv" class="panel active">
+    <div class="card">
+      <h2>화학물질 등록</h2>
+      <p class="hint">취급 화학물질을 등록해 두면 언제든 검색하고 엑셀 파일로 내보낼 수 있습니다.</p>
+      <div class="row">
+        <div><label>물질명 *</label><input id="i-name" placeholder="예: 아세톤"></div>
+        <div><label>CAS 번호</label><input id="i-cas" placeholder="예: 67-64-1"></div>
+      </div>
+      <div class="row">
+        <div><label>유해·위험 구분</label>
+          <select id="i-haz">
+            <option value="">선택 안 함</option>
+            <option>유독물질</option><option>허가물질</option><option>제한물질</option>
+            <option>금지물질</option><option>사고대비물질</option><option>일반화학물질</option>
+          </select>
+        </div>
+        <div><label>보유량</label><input id="i-qty" placeholder="예: 20 L"></div>
+        <div><label>보관 장소</label><input id="i-loc" placeholder="예: 3층 시약장 A"></div>
+      </div>
+      <label>비고</label><input id="i-note" placeholder="특이사항, 관리번호 등">
+      <div class="btnbar">
+        <button class="btn" onclick="addChem()">＋ 대장에 추가</button>
+        <button class="btn alt" onclick="fillSample()">예시 데이터 넣어보기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>등록 현황</h2>
+      <div class="stat">
+        <div class="box"><b id="s-total">0</b><span>총 등록 물질</span></div>
+        <div class="box"><b id="s-haz">0</b><span>유해·위험물질</span></div>
+        <div class="box"><b id="s-loc">0</b><span>보관 장소 수</span></div>
+      </div>
+      <input id="i-search" placeholder="🔎 물질명 · CAS · 장소로 검색" oninput="renderChem()">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>물질명</th><th>CAS</th><th>구분</th><th>보유량</th><th>장소</th><th>비고</th><th></th></tr></thead>
+          <tbody id="chem-body"></tbody>
+        </table>
+      </div>
+      <div class="btnbar">
+        <button class="btn alt" onclick="exportCSV()">⬇ 엑셀(CSV) 내보내기</button>
+        <button class="btn danger" onclick="clearChem()">전체 삭제</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. CAS 검증 -->
+  <section id="cas" class="panel">
+    <div class="card">
+      <h2>CAS 번호 검증기</h2>
+      <p class="hint">CAS 번호는 마지막 한 자리가 <b>검증 숫자(체크섬)</b>입니다. 잘못 입력했는지 자동으로 확인해 드립니다.</p>
+      <label>CAS 번호 입력</label>
+      <input id="cas-in" placeholder="예: 67-64-1 또는 67641" oninput="checkCAS()" style="font-size:18px">
+      <div id="cas-res" class="result">번호를 입력하면 결과가 표시됩니다.</div>
+      <p class="hint" style="margin-top:14px">💡 여러 개를 한 번에 확인하려면 아래에 한 줄에 하나씩 붙여넣으세요.</p>
+      <textarea id="cas-multi" placeholder="67-64-1&#10;71-43-2&#10;100-00-0"></textarea>
+      <div class="btnbar"><button class="btn" onclick="checkMulti()">여러 개 한번에 검증</button></div>
+      <div id="cas-multi-res"></div>
+    </div>
+  </section>
+
+  <!-- 3. 계산기 -->
+  <section id="calc" class="panel">
+    <div class="card">
+      <h2>농도 단위 변환</h2>
+      <p class="hint">ppm ↔ % ↔ mg/L 를 서로 변환합니다. (묽은 수용액 기준, 밀도 1 g/mL 가정)</p>
+      <div class="row">
+        <div><label>값</label><input id="c-val" type="number" placeholder="예: 500" oninput="convConc()"></div>
+        <div><label>단위</label>
+          <select id="c-unit" onchange="convConc()">
+            <option value="ppm">ppm (mg/kg)</option>
+            <option value="pct">% (퍼센트)</option>
+            <option value="mgl">mg/L</option>
+          </select>
+        </div>
+      </div>
+      <div id="conv-res" class="result">값을 입력하세요.</div>
+    </div>
+    <div class="card">
+      <h2>희석 계산 (C₁V₁ = C₂V₂)</h2>
+      <p class="hint">원액을 원하는 농도로 희석할 때 필요한 양을 계산합니다.</p>
+      <div class="row">
+        <div><label>원액 농도 C₁ (%)</label><input id="d-c1" type="number" placeholder="예: 35"></div>
+        <div><label>목표 농도 C₂ (%)</label><input id="d-c2" type="number" placeholder="예: 5"></div>
+        <div><label>만들 총량 V₂ (mL)</label><input id="d-v2" type="number" placeholder="예: 1000"></div>
+      </div>
+      <div class="btnbar"><button class="btn" onclick="calcDil()">계산하기</button></div>
+      <div id="dil-res" class="result">값을 입력하고 계산하기를 누르세요.</div>
+    </div>
+  </section>
+
+  <!-- 4. 보고서 -->
+  <section id="doc" class="panel">
+    <div class="card">
+      <h2>보고서 자동 작성</h2>
+      <p class="hint">서식을 고르고 빈칸만 채우면 완성된 보고서 문장을 만들어 드립니다. 복사해서 한글·워드에 붙여넣으세요.</p>
+      <label>서식 선택</label>
+      <select id="doc-type" onchange="renderDocForm()">
+        <option value="incident">화학사고 상황보고</option>
+        <option value="inspect">현장 점검결과 보고</option>
+        <option value="handle">화학물질 취급시설 확인</option>
+      </select>
+      <div id="doc-form"></div>
+      <div class="btnbar">
+        <button class="btn" onclick="genDoc()">보고서 생성</button>
+      </div>
+      <label>생성된 보고서</label>
+      <textarea id="doc-out" style="min-height:220px" placeholder="여기에 완성된 보고서가 나타납니다."></textarea>
+      <div class="btnbar"><button class="btn alt" onclick="copyDoc()">📋 복사하기</button></div>
+    </div>
+  </section>
+
+  <!-- 5. 체크리스트 -->
+  <section id="todo" class="panel">
+    <div class="card">
+      <h2>오늘의 업무 체크리스트</h2>
+      <p class="hint">할 일을 적어 두고 완료하면 체크하세요. 이 컴퓨터에 자동 저장됩니다.</p>
+      <div class="row">
+        <div style="flex:3"><input id="t-in" placeholder="할 일 입력 후 Enter" onkeydown="if(event.key==='Enter')addTodo()"></div>
+        <div style="flex:0"><button class="btn" onclick="addTodo()">추가</button></div>
+      </div>
+      <div id="todo-list" style="margin-top:16px"></div>
+      <div id="todo-empty" class="empty">아직 등록된 할 일이 없습니다.</div>
+      <div class="btnbar"><button class="btn danger" onclick="clearDone()">완료 항목 지우기</button></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>화학물질안전 업무 자동화 도구 · 모든 데이터는 외부로 전송되지 않고 이 브라우저에만 저장됩니다</footer>
+<div id="toast" class="toast"></div>
+
+<script>
+/* ---------- 공통 ---------- */
+const $=id=>document.getElementById(id);
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $(b.dataset.tab).classList.add('active');
+});
+
+/* ---------- 1. 화학물질 대장 ---------- */
+let chems=store.get('chems',[]);
+function saveChem(){store.set('chems',chems); renderChem();}
+function addChem(){
+  const name=$('i-name').value.trim();
+  if(!name){toast('물질명을 입력하세요');return;}
+  chems.unshift({name,cas:$('i-cas').value.trim(),haz:$('i-haz').value,
+    qty:$('i-qty').value.trim(),loc:$('i-loc').value.trim(),note:$('i-note').value.trim()});
+  ['i-name','i-cas','i-qty','i-loc','i-note'].forEach(id=>$(id).value=''); $('i-haz').value='';
+  saveChem(); toast('대장에 추가되었습니다');
+}
+function delChem(i){chems.splice(i,1); saveChem();}
+function clearChem(){if(confirm('등록된 모든 화학물질을 삭제할까요?')){chems=[]; saveChem();}}
+function hazPill(h){
+  if(!h)return '';
+  const danger=['유독물질','금지물질','사고대비물질'];
+  const cls=danger.includes(h)?'r':(h==='일반화학물질'?'g':'y');
+  return `<span class="pill ${cls}">${h}</span>`;
+}
+function renderChem(){
+  const q=($('i-search').value||'').toLowerCase();
+  const body=$('chem-body'); body.innerHTML='';
+  const list=chems.map((c,i)=>({c,i})).filter(({c})=>
+    !q||[c.name,c.cas,c.loc,c.haz].join(' ').toLowerCase().includes(q));
+  if(!list.length){body.innerHTML='<tr><td colspan="7" class="empty">등록된 물질이 없습니다.</td></tr>';}
+  list.forEach(({c,i})=>{
+    body.innerHTML+=`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.cas)}</td>
+      <td>${hazPill(c.haz)}</td><td>${esc(c.qty)}</td><td>${esc(c.loc)}</td>
+      <td>${esc(c.note)}</td>
+      <td><button class="btn danger mini" onclick="delChem(${i})">삭제</button></td></tr>`;
+  });
+  $('s-total').textContent=chems.length;
+  $('s-haz').textContent=chems.filter(c=>c.haz&&c.haz!=='일반화학물질').length;
+  $('s-loc').textContent=new Set(chems.map(c=>c.loc).filter(Boolean)).size;
+}
+function esc(s){return (s||'').replace(/[<>&]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[m]));}
+function exportCSV(){
+  if(!chems.length){toast('내보낼 데이터가 없습니다');return;}
+  const head=['물질명','CAS번호','유해위험구분','보유량','보관장소','비고'];
+  const rows=chems.map(c=>[c.name,c.cas,c.haz,c.qty,c.loc,c.note]
+    .map(v=>`"${(v||'').replace(/"/g,'""')}"`).join(','));
+  const csv='﻿'+head.join(',')+'\n'+rows.join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='화학물질대장.csv'; a.click();
+  toast('엑셀 파일로 저장했습니다');
+}
+function fillSample(){
+  const s=[
+    {name:'아세톤',cas:'67-64-1',haz:'일반화학물질',qty:'20 L',loc:'3층 시약장 A',note:'인화성'},
+    {name:'황산',cas:'7664-93-9',haz:'유독물질',qty:'5 L',loc:'3층 시약장 B',note:'강산·부식성'},
+    {name:'톨루엔',cas:'108-88-3',haz:'사고대비물질',qty:'10 L',loc:'옥외 위험물창고',note:'환기 주의'}
+  ];
+  s.forEach(x=>chems.unshift(x)); saveChem(); toast('예시 3건을 추가했습니다');
+}
+
+/* ---------- 2. CAS 검증 ---------- */
+function casValid(raw){
+  const digits=(raw||'').replace(/[^0-9]/g,'');
+  if(digits.length<5||digits.length>10)return {ok:false,reason:'자릿수가 올바르지 않습니다 (5~10자리)'};
+  const body=digits.slice(0,-1), check=+digits.slice(-1);
+  let sum=0;
+  for(let i=0;i<body.length;i++) sum+=(+body[body.length-1-i])*(i+1);
+  const calc=sum%10;
+  return calc===check
+    ? {ok:true,fmt:body.slice(0,-2)+'-'+body.slice(-2)+'-'+check}
+    : {ok:false,reason:`검증 숫자가 맞지 않습니다 (계산값 ${calc}, 입력값 ${check})`};
+}
+function checkCAS(){
+  const v=$('cas-in').value.trim(); const box=$('cas-res');
+  if(!v){box.className='result';box.textContent='번호를 입력하면 결과가 표시됩니다.';return;}
+  const r=casValid(v);
+  if(r.ok){box.className='result ok';box.innerHTML=`✅ <b>올바른 CAS 번호</b><br><span class="big">${r.fmt}</span>`;}
+  else{box.className='result bad';box.innerHTML=`❌ <b>확인 필요</b><br>${r.reason}`;}
+}
+function checkMulti(){
+  const lines=$('cas-multi').value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){toast('CAS 번호를 입력하세요');return;}
+  let html='<div class="tablewrap"><table><thead><tr><th>입력값</th><th>결과</th></tr></thead><tbody>';
+  lines.forEach(l=>{const r=casValid(l);
+    html+=`<tr><td>${esc(l)}</td><td>${r.ok?'<span class="pill g">정상 '+r.fmt+'</span>':'<span class="pill r">'+r.reason+'</span>'}</td></tr>`;});
+  html+='</tbody></table></div>'; $('cas-multi-res').innerHTML=html;
+}
+
+/* ---------- 3. 계산기 ---------- */
+function convConc(){
+  const v=parseFloat($('c-val').value); const u=$('c-unit').value; const box=$('conv-res');
+  if(isNaN(v)){box.className='result';box.textContent='값을 입력하세요.';return;}
+  let ppm; if(u==='ppm')ppm=v; else if(u==='pct')ppm=v*10000; else ppm=v; // mg/L≈ppm(물)
+  box.className='result ok';
+  box.innerHTML=`입력: <b>${v} ${u==='pct'?'%':u}</b><br>
+    = <b>${fmt(ppm)}</b> ppm &nbsp;·&nbsp; <b>${fmt(ppm/10000)}</b> % &nbsp;·&nbsp; <b>${fmt(ppm)}</b> mg/L`;
+}
+function calcDil(){
+  const c1=parseFloat($('d-c1').value),c2=parseFloat($('d-c2').value),v2=parseFloat($('d-v2').value);
+  const box=$('dil-res');
+  if([c1,c2,v2].some(isNaN)){box.className='result bad';box.textContent='세 칸을 모두 입력하세요.';return;}
+  if(c2>c1){box.className='result bad';box.textContent='목표 농도가 원액보다 높을 수 없습니다.';return;}
+  const v1=c2*v2/c1, water=v2-v1;
+  box.className='result ok';
+  box.innerHTML=`원액 <b class="big">${fmt(v1)} mL</b> 에 물 <b>${fmt(water)} mL</b> 를 넣어<br>총 ${fmt(v2)} mL (${c2}%) 용액을 만드세요.`;
+}
+function fmt(n){return (Math.round(n*1000)/1000).toLocaleString();}
+
+/* ---------- 4. 보고서 ---------- */
+const forms={
+  incident:[['일시','2026-00-00 00:00'],['장소',''],['사고물질',''],['사고개요','예: 이송 중 배관에서 누출'],['피해상황','인명·환경 피해 여부'],['조치사항','현장 통제, 방재 조치 등'],['보고자','']],
+  inspect:[['점검일','2026-00-00'],['점검대상',''],['점검자',''],['점검항목','예: 저장시설 표시, 방류벽 상태'],['지적사항','없으면 "해당 없음"'],['조치계획','']],
+  handle:[['확인일','2026-00-00'],['시설명',''],['취급물질',''],['취급량',''],['안전조치','환기·방폭·개인보호구 등'],['확인결과','적합 / 보완필요']]
+};
+function renderDocForm(){
+  const t=$('doc-type').value; let h='';
+  forms[t].forEach((f,i)=>{h+=`<label>${f[0]}</label><input id="df-${i}" placeholder="${f[1]}">`;});
+  $('doc-form').innerHTML=h;
+}
+function genDoc(){
+  const t=$('doc-type').value; const f=forms[t];
+  const val=i=>($('df-'+i).value.trim()||'(미입력)');
+  const titleMap={incident:'화학사고 상황보고',inspect:'현장 점검결과 보고',handle:'화학물질 취급시설 확인 결과'};
+  let out=`[ ${titleMap[t]} ]\n\n`;
+  f.forEach((x,i)=>out+=`○ ${x[0]}: ${val(i)}\n`);
+  out+=`\n※ 본 보고서는 화학물질안전 업무 자동화 도구로 작성되었습니다.`;
+  $('doc-out').value=out; toast('보고서를 생성했습니다');
+}
+function copyDoc(){
+  const t=$('doc-out'); if(!t.value){toast('먼저 보고서를 생성하세요');return;}
+  t.select(); navigator.clipboard?.writeText(t.value); toast('복사되었습니다');
+}
+
+/* ---------- 5. 체크리스트 ---------- */
+let todos=store.get('todos',[]);
+function saveTodo(){store.set('todos',todos); renderTodo();}
+function addTodo(){const v=$('t-in').value.trim(); if(!v)return; todos.push({t:v,done:false}); $('t-in').value=''; saveTodo();}
+function toggleTodo(i){todos[i].done=!todos[i].done; saveTodo();}
+function delTodo(i){todos.splice(i,1); saveTodo();}
+function clearDone(){todos=todos.filter(t=>!t.done); saveTodo();}
+function renderTodo(){
+  const box=$('todo-list'); box.innerHTML='';
+  $('todo-empty').style.display=todos.length?'none':'block';
+  todos.forEach((t,i)=>{
+    box.innerHTML+=`<div class="check ${t.done?'done':''}">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo(${i})">
+      <span>${esc(t.t)}</span>
+      <button class="btn danger mini" onclick="delTodo(${i})">삭제</button></div>`;
+  });
+}
+
+/* ---------- 초기화 ---------- */
+renderChem(); renderDocForm(); renderTodo();
+</script>
+</body>
+</html>
