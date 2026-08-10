@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>주변 장소 찾기 &amp; 도보 내비게이션</title>
+<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+<style>
+  :root {
+    --pink: #ff3d9a;
+    --blue: #2f6fff;
+    --glass-bg: rgba(255, 255, 255, 0.18);
+    --glass-border: rgba(255, 255, 255, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #0f1225;
+    color: #1a1a2e;
+  }
+
+  #app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #map {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* ---------- Glassmorphism Sidebar ---------- */
+  #sidebar {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 340px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    padding: 20px;
+    z-index: 10;
+    color: #fff;
+  }
+
+  #sidebar h1 {
+    font-size: 18px;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #sidebar .subtitle {
+    font-size: 12px;
+    opacity: 0.75;
+    margin-bottom: 16px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    color: #fff;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--blue), #6a8bff);
+    box-shadow: 0 4px 14px rgba(47, 111, 255, 0.45);
+  }
+
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  #status {
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    margin-bottom: 14px;
+    min-height: 16px;
+    line-height: 1.4;
+  }
+
+  #status.error {
+    background: rgba(255, 61, 61, 0.25);
+  }
+
+  #list-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    opacity: 0.85;
+    margin: 4px 0 10px;
+    text-transform: uppercase;
+  }
+
+  #place-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .place-card {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 14px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+    position: relative;
+  }
+
+  .place-card:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+  }
+
+  .place-card.active {
+    border-color: var(--pink);
+    background: rgba(255, 61, 154, 0.22);
+    box-shadow: 0 0 0 2px rgba(255, 61, 154, 0.35);
+  }
+
+  .place-rank {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--pink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  .place-name {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .place-addr {
+    font-size: 11.5px;
+    opacity: 0.8;
+    margin-bottom: 8px;
+    line-height: 1.35;
+  }
+
+  .place-meta {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .place-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+
+  .empty-hint {
+    font-size: 12.5px;
+    opacity: 0.75;
+    text-align: center;
+    padding: 18px 6px;
+  }
+
+  /* ---------- Marker styles ---------- */
+  .marker-place {
+    width: 20px;
+    height: 20px;
+    border-radius: 50% 50% 50% 0;
+    background: #ff3b30;
+    border: 2px solid #fff;
+    transform: rotate(-45deg);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+  }
+
+  .marker-me {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 4px rgba(47, 111, 255, 0.35), 0 2px 6px rgba(0,0,0,0.4);
+  }
+
+  /* ---------- Scrollbar ---------- */
+  #sidebar::-webkit-scrollbar { width: 6px; }
+  #sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.35);
+    border-radius: 4px;
+  }
+
+  @media (max-width: 640px) {
+    #sidebar {
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      width: auto;
+      max-height: 60vh;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <div id="sidebar">
+    <h1>📍 주변 장소 내비게이션</h1>
+    <div class="subtitle">현재 위치 기준 가장 가까운 3곳 &amp; 도보 경로</div>
+
+    <div class="btn-row">
+      <button id="btn-locate" class="btn btn-primary">📡 내 위치 찾기</button>
+      <button id="btn-reset" class="btn btn-secondary">↺ 초기화</button>
+    </div>
+
+    <div id="status">현재 위치를 찾으면 가까운 장소 3곳이 표시됩니다.</div>
+
+    <div id="list-title">가까운 장소 TOP 3</div>
+    <div id="place-list">
+      <div class="empty-hint">먼저 &ldquo;내 위치 찾기&rdquo;를 눌러주세요.</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<script>
+/* =========================================================================
+   1. 장소 데이터
+   ------------------------------------------------------------------------
+   TODO: 실제 사용할 장소 데이터(대피소/약국/맛집 등)로 교체하세요.
+   각 항목: { id, name, address, lat, lng }
+   아래는 샘플(서울시청 인근 대피소/시설) 데이터입니다.
+   ========================================================================= */
+const PLACES = [
+  { id: 1, name: "서울시청 대피소",       address: "서울 중구 세종대로 110",       lat: 37.5663, lng: 126.9779 },
+  { id: 2, name: "광화문광장 대피소",     address: "서울 종로구 세종대로 172",     lat: 37.5720, lng: 126.9769 },
+  { id: 3, name: "명동성당 대피소",       address: "서울 중구 명동길 74",          lat: 37.5633, lng: 126.9873 },
+  { id: 4, name: "남산공원 대피소",       address: "서울 중구 삼일대로 231",       lat: 37.5510, lng: 126.9882 },
+  { id: 5, name: "덕수궁 대피소",         address: "서울 중구 세종대로 99",        lat: 37.5658, lng: 126.9751 },
+  { id: 6, name: "청계천 대피소",         address: "서울 중구 청계천로 15",        lat: 37.5695, lng: 126.9784 },
+  { id: 7, name: "동대문디자인플라자 대피소", address: "서울 중구 을지로 281",      lat: 37.5665, lng: 127.0092 },
+  { id: 8, name: "종묘 대피소",           address: "서울 종로구 종로 157",         lat: 37.5744, lng: 126.9938 },
+];
+
+/* =========================================================================
+   2. 지도 초기화 (MapLibre GL JS + 무료 OSM 타일, API 키 불필요)
+   ========================================================================= */
+const map = new maplibregl.Map({
+  container: "map",
+  style: {
+    version: 8,
+    sources: {
+      osm: {
+        type: "raster",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tileSize: 256,
+        attribution: "&copy; OpenStreetMap contributors",
+      },
+    },
+    layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
+  },
+  center: [126.9779, 37.5663],
+  zoom: 13,
+});
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+const ROUTE_SOURCE_ID = "route-source";
+const ROUTE_LAYER_ID = "route-layer";
+
+let myLocation = null;       // { lat, lng }
+let myMarker = null;
+let placeMarkers = [];
+let activeCardId = null;
+
+/* =========================================================================
+   3. Haversine 공식 (직선 거리, m 단위)
+   ========================================================================= */
+function haversineDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371000; // 지구 반지름(m)
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function formatDistance(m) {
+  return m >= 1000 ? `${(m / 1000).toFixed(2)}km` : `${Math.round(m)}m`;
+}
+
+/* 도보 예상 시간(분) = 경로 거리(m) / 66.67(평균 도보 속도 m/min) */
+function estimateWalkMinutes(distanceMeters) {
+  return Math.max(1, Math.round(distanceMeters / 66.67));
+}
+
+/* =========================================================================
+   4. 장소 마커 렌더링 (빨간색)
+   ========================================================================= */
+function renderPlaceMarkers() {
+  placeMarkers.forEach((m) => m.remove());
+  placeMarkers = [];
+
+  PLACES.forEach((place) => {
+    const el = document.createElement("div");
+    el.className = "marker-place";
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([place.lng, place.lat])
+      .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(
+        `<strong>${escapeHtml(place.name)}</strong><br/>${escapeHtml(place.address)}`
+      ))
+      .addTo(map);
+    placeMarkers.push(marker);
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* =========================================================================
+   5. 내 위치 찾기 (Geolocation API, 파란색 마커)
+   ========================================================================= */
+const btnLocate = document.getElementById("btn-locate");
+const btnReset = document.getElementById("btn-reset");
+const statusEl = document.getElementById("status");
+const placeListEl = document.getElementById("place-list");
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", isError);
+}
+
+btnLocate.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    setStatus("이 브라우저는 위치 정보를 지원하지 않습니다.", true);
+    return;
+  }
+
+  btnLocate.disabled = true;
+  setStatus("현재 위치를 확인하는 중...");
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      myLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      placeMyMarker();
+      const nearest = computeNearest3();
+      renderPlaceList(nearest);
+      flyToBounds([[myLocation.lng, myLocation.lat], ...nearest.map((p) => [p.lng, p.lat])]);
+      setStatus(`현재 위치를 찾았습니다. 가장 가까운 3곳을 추천합니다.`);
+      btnLocate.disabled = false;
+    },
+    (err) => {
+      setStatus(`위치 정보를 가져오지 못했습니다: ${err.message}`, true);
+      btnLocate.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+function placeMyMarker() {
+  if (myMarker) myMarker.remove();
+  const el = document.createElement("div");
+  el.className = "marker-me";
+  myMarker = new maplibregl.Marker({ element: el })
+    .setLngLat([myLocation.lng, myLocation.lat])
+    .setPopup(new maplibregl.Popup({ offset: 14 }).setText("내 위치"))
+    .addTo(map);
+}
+
+/* =========================================================================
+   6. 가까운 3곳 계산
+   ========================================================================= */
+function computeNearest3() {
+  return PLACES
+    .map((place) => ({
+      ...place,
+      distance: haversineDistance(myLocation.lat, myLocation.lng, place.lat, place.lng),
+    }))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 3);
+}
+
+/* =========================================================================
+   7. 사이드바 카드 렌더링
+   ========================================================================= */
+function renderPlaceList(nearest) {
+  placeListEl.innerHTML = "";
+
+  nearest.forEach((place, idx) => {
+    const walkMin = estimateWalkMinutes(place.distance);
+
+    const card = document.createElement("div");
+    card.className = "place-card";
+    card.dataset.id = place.id;
+    card.innerHTML = `
+      <div class="place-rank">${idx + 1}</div>
+      <div class="place-name">${escapeHtml(place.name)}</div>
+      <div class="place-addr">${escapeHtml(place.address)}</div>
+      <div class="place-meta">
+        <span>📏 ${formatDistance(place.distance)}</span>
+        <span>🚶 약 ${walkMin}분</span>
+      </div>
+    `;
+    card.addEventListener("click", () => onCardClick(place, card));
+    placeListEl.appendChild(card);
+  });
+}
+
+/* =========================================================================
+   8. 카드 클릭 -> OSRM 도보 경로 렌더링 (실패 시 직선 Fallback)
+   ========================================================================= */
+async function onCardClick(place, cardEl) {
+  document.querySelectorAll(".place-card").forEach((c) => c.classList.remove("active"));
+  cardEl.classList.add("active");
+  activeCardId = place.id;
+
+  setStatus(`"${place.name}"까지의 도보 경로를 계산 중...`);
+
+  let routeCoords = null;
+
+  try {
+    const url = `https://router.project-osrm.org/route/v1/foot/${myLocation.lng},${myLocation.lat};${place.lng},${place.lat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`OSRM 응답 오류 (${res.status})`);
+    const data = await res.json();
+    if (data.code !== "Ok" || !data.routes || !data.routes.length) {
+      throw new Error("경로를 찾을 수 없음");
+    }
+    routeCoords = data.routes[0].geometry.coordinates;
+    setStatus(`"${place.name}"까지 도보 경로를 표시했습니다.`);
+  } catch (err) {
+    routeCoords = [
+      [myLocation.lng, myLocation.lat],
+      [place.lng, place.lat],
+    ];
+    setStatus(`경로 탐색 서버 응답 실패로 직선 경로(Fallback)를 표시합니다.`, true);
+  }
+
+  drawRoute(routeCoords);
+  flyToBounds(routeCoords);
+}
+
+function drawRoute(coordinates) {
+  const geojson = {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "LineString", coordinates },
+  };
+
+  if (map.getSource(ROUTE_SOURCE_ID)) {
+    map.getSource(ROUTE_SOURCE_ID).setData(geojson);
+  } else {
+    map.addSource(ROUTE_SOURCE_ID, { type: "geojson", data: geojson });
+    map.addLayer({
+      id: ROUTE_LAYER_ID,
+      type: "line",
+      source: ROUTE_SOURCE_ID,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": "#ff3d9a",
+        "line-width": 7,
+        "line-opacity": 0.9,
+      },
+    });
+  }
+}
+
+function clearRoute() {
+  if (map.getLayer(ROUTE_LAYER_ID)) map.removeLayer(ROUTE_LAYER_ID);
+  if (map.getSource(ROUTE_SOURCE_ID)) map.removeSource(ROUTE_SOURCE_ID);
+}
+
+/* =========================================================================
+   9. 지도 애니메이션 (부드러운 bounds 이동)
+   ========================================================================= */
+function flyToBounds(lngLatArray) {
+  if (!lngLatArray.length) return;
+  if (lngLatArray.length === 1) {
+    map.flyTo({ center: lngLatArray[0], zoom: 15, speed: 0.8 });
+    return;
+  }
+  const bounds = lngLatArray.reduce(
+    (b, coord) => b.extend(coord),
+    new maplibregl.LngLatBounds(lngLatArray[0], lngLatArray[0])
+  );
+  map.fitBounds(bounds, { padding: 80, duration: 1000, maxZoom: 17 });
+}
+
+/* =========================================================================
+   10. 초기화
+   ========================================================================= */
+btnReset.addEventListener("click", () => {
+  if (myMarker) {
+    myMarker.remove();
+    myMarker = null;
+  }
+  clearRoute();
+  myLocation = null;
+  activeCardId = null;
+  placeListEl.innerHTML = '<div class="empty-hint">먼저 &ldquo;내 위치 찾기&rdquo;를 눌러주세요.</div>';
+  setStatus("현재 위치를 찾으면 가까운 장소 3곳이 표시됩니다.");
+  map.flyTo({ center: [126.9779, 37.5663], zoom: 13, duration: 900 });
+});
+
+/* =========================================================================
+   11. 초기 렌더링
+   ========================================================================= */
+map.on("load", () => {
+  renderPlaceMarkers();
+});
+</script>
+</body>
+</html>
